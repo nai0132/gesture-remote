@@ -1,0 +1,4 @@
+# 라즈베리파이 (Python 3.11 venv) 실행 환경
+numpy==1.26.4
+opencv-python
+tflite-runtime

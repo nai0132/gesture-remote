@@ -1,0 +1,6 @@
+none
+fist
+palm
+v_sign
+thumbs_up
+point
