@@ -12,7 +12,9 @@
     --action udp      : 노트북(pc_receiver.py)으로 제스처 이벤트 전송 → 노트북 슬라이드 조작
     --action xdotool  : 라즈베리파이 자체에 키 입력 (X11 세션 + sudo apt install xdotool)
     --skip N          : N프레임마다 1번만 추론 (처리 효율 실험)
-    --frames 1 --threshold 0 --cooldown 0 : 안정화 끄기 (비교 실험)
+    --frames 1 --threshold 0 --cooldown 0 --no-rearm : 안정화 끄기 (비교 실험)
+    --no-rearm        : 같은 제스처를 들고 있으면 쿨다운마다 반복 동작 (기본: 한 번만)
+    --mjpg            : 카메라를 MJPG 30fps 모드로 요청 (카메라 읽기 병목 개선 실험)
 
 키: q 종료 / s 현재 손 영역을 failures/ 에 저장 (오인식 분석용)
 종료 시 results/session_<시간>.json 에 FPS, 단계별 시간, 메모리, 이벤트 수 저장
@@ -125,6 +127,8 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--cam", type=int, default=0)
     ap.add_argument("--log", default="../results/events.jsonl")
+    ap.add_argument("--no-rearm", action="store_true", help="같은 제스처 유지 시 반복 동작 허용")
+    ap.add_argument("--mjpg", action="store_true", help="카메라 MJPG 30fps 요청")
     ap.add_argument("--no-view", action="store_true", help="화면 출력 없이 실행 (SSH 측정용)")
     args = ap.parse_args()
     if args.action == "udp" and not args.pc:
@@ -135,7 +139,7 @@ def main():
     labels = load_labels(args.labels)
     clf = Classifier(args.model, args.threads)
     stab = Stabilizer(args.frames, args.threshold, args.cooldown,
-                      ignore=[c for c in labels if c not in ACTIONS])
+                      ignore=[c for c in labels if c not in ACTIONS], rearm=not args.no_rearm)
     sender = ActionSender(args.action, args.pc)
     print("input:", clf.inp["shape"], clf.inp["dtype"], "| output:", clf.out["shape"], clf.out["dtype"])
 
@@ -143,6 +147,15 @@ def main():
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    if args.mjpg:  # USB 웹캠 기본(YUYV)은 640x480 에서 15fps 안팎으로 제한되는 경우가 많음
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)   # 형식 변경 후 해상도 다시 지정
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        cap.set(cv2.CAP_PROP_FPS, 30)
+    fourcc = int(cap.get(cv2.CAP_PROP_FOURCC))
+    cam_info = {"fourcc": "".join(chr((fourcc >> 8 * i) & 0xFF) for i in range(4)),
+                "fps_reported": cap.get(cv2.CAP_PROP_FPS)}
+    print("camera:", cam_info)
 
     stats = {k: [] for k in ("capture", "preprocess", "inference", "post_draw", "loop")}
     events, n_frames, n_infer = [], 0, 0
@@ -220,7 +233,8 @@ def main():
     summary = {
         "model": os.path.basename(args.model),
         "settings": {"frames": args.frames, "threshold": args.threshold, "cooldown": args.cooldown,
-                     "skip": args.skip, "threads": args.threads},
+                     "skip": args.skip, "threads": args.threads,
+                     "rearm": not args.no_rearm, "camera": cam_info},
         "duration_s": round(duration, 1),
         "frames": n_frames, "inferences": n_infer,
         "avg_fps": round(n_frames / max(duration, 1e-6), 1),

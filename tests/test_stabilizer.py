@@ -63,6 +63,15 @@ def test_ignore_labels_do_not_fire_or_consume_cooldown():
     assert feed(s, [("point", 0.9)] * 3, c) == ["point"]
 
 
+def test_rearm_holding_fires_once_until_gesture_changes():
+    c = FakeClock()
+    s = Stabilizer(n_frames=3, threshold=0.75, cooldown=1.5, ignore=["palm", "none"], clock=c, rearm=True)
+    # 3초 동안 계속 point → 쿨다운이 지나도 1번만 (PPT 한 장만 넘어감)
+    assert feed(s, [("point", 0.9)] * 45, c) == ["point"]
+    # 손을 내렸다가(none) 다시 point → 다시 1번
+    assert feed(s, [("none", 0.9)] * 3 + [("point", 0.9)] * 30, c) == ["point"]
+
+
 def test_no_stabilization_mode_fires_on_every_change():
     s = Stabilizer(n_frames=1, threshold=0.0, cooldown=0)
     seq = [("point", 0.4), ("point", 0.5), ("fist", 0.3), ("point", 0.6)]

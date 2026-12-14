@@ -11,9 +11,12 @@ class Stabilizer:
     세 조건을 모두 만족할 때만 동작을 확정한다.
     ignore 에 속한 대기 제스처(palm, none)는 확정되어도 동작/쿨다운을 만들지 않는다.
     cooldown <= 0 이면 '제스처가 바뀔 때마다' 확정한다 (안정화 끔 비교 실험용).
+    rearm=True 이면 같은 제스처를 계속 들고 있어도 한 번만 동작한다.
+    다시 동작시키려면 다른 제스처(손 없음/손바닥 포함)로 바뀌었다가 돌아와야 한다 (PPT 여러 장 넘어감 방지).
     """
 
-    def __init__(self, n_frames=8, threshold=0.75, cooldown=1.5, ignore=(), clock=time.time):
+    def __init__(self, n_frames=8, threshold=0.75, cooldown=1.5, ignore=(), clock=time.time, rearm=False):
+        self.rearm = rearm
         self.ignore = set(ignore)
         self.hist = deque(maxlen=max(n_frames, 1))
         self.threshold = threshold
@@ -30,6 +33,8 @@ class Stabilizer:
             return None
         if label in self.ignore:
             self.last_label = label
+            return None
+        if self.rearm and label == self.last_label:
             return None
         now = self.clock()
         if self.cooldown <= 0:
