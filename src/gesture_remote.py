@@ -43,11 +43,11 @@ from stabilizer import Stabilizer
 ACTIONS = {
     "point": "right",      # 다음 슬라이드
     "v_sign": "left",      # 이전 슬라이드
-    "fist": "space",       # 재생/정지
+    "fist": "b",           # 화면 검게 하기 / 되돌리기 (PowerPoint 슬라이드쇼 B 키)
     "thumbs_up": "f5",     # 슬라이드쇼 시작
     # "palm", "none" 은 대기(아무 동작 없음)
 }
-XDOTOOL_KEYS = {"right": "Right", "left": "Left", "space": "space", "f5": "F5"}
+XDOTOOL_KEYS = {"right": "Right", "left": "Left", "b": "b", "f5": "F5"}
 
 
 class Classifier:
