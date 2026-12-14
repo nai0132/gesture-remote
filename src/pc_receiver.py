@@ -25,14 +25,28 @@ def main():
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("0.0.0.0", args.port))
-    print(f"UDP {args.port} 대기 중... (Ctrl+C 종료)")
+    sock.settimeout(0.5)  # Windows 에서 Ctrl+C 가 먹도록 0.5초마다 깨어남
+    mode = "수신만 (키 입력 안 함)" if args.dry_run else "수신 + 키 입력"
+    print(f"UDP {args.port} 대기 중... [{mode}] (Ctrl+C 종료)")
+    print("※ 키 입력은 마지막으로 클릭한 창으로 갑니다. 실행 후 PowerPoint 창을 클릭하세요.")
 
-    while True:
-        data, addr = sock.recvfrom(1024)
-        event = json.loads(data.decode("utf-8"))
-        print(f"[{time.strftime('%H:%M:%S')}] from {addr[0]}: {event}")
-        if not args.dry_run:
-            pyautogui.press(event["key"])
+    try:
+        while True:
+            try:
+                data, addr = sock.recvfrom(1024)
+            except socket.timeout:
+                continue
+            event = json.loads(data.decode("utf-8"))
+            print(f"[{time.strftime('%H:%M:%S')}] from {addr[0]}: {event}")
+            if not args.dry_run:
+                pyautogui.press(event["key"])
+                try:
+                    active = pyautogui.getActiveWindowTitle()
+                except Exception:  # noqa: BLE001  (Mac 등 지원 안 되는 환경)
+                    active = "?"
+                print(f"    → '{event['key']}' 키 입력 완료 (활성 창: {active})")
+    except KeyboardInterrupt:
+        print("종료")
 
 
 if __name__ == "__main__":
